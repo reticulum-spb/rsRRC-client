@@ -1,8 +1,12 @@
 # rsRRC-client
 
-Reusable asynchronous RRC client built on rsReticulum. It is intended for
+Reusable asynchronous RRC client built on rsReticulum 1.6.2. It is intended for
 interactive clients, services, and bots. It is the RRC transport/session layer
 used by the adjacent `rsNomadNet` web client.
+
+The client requests a path and recalls the hub identity through the
+rsReticulum application API. Link stamp generation runs on the Tokio blocking
+pool so that other async tasks can continue while the client connects.
 
 The client supports multiple hubs, room join/part, messages, actions, commands,
 automatic PING/PONG handling, connection-state events, verified Reticulum

@@ -15,7 +15,14 @@ reticulum-client = ["rns-runtime/client"]
 thiserror = "2"
 tokio = { version = "1", features = ["sync", "rt", "rt-multi-thread", "time", "macros"] }
 rs-rrc = { path = "../rsRRC" }
-rns-identity = { path = "../rsReticulum/crates/rns-identity" }
-rns-runtime = { path = "../rsReticulum/crates/rns-runtime", default-features = false }
-rns-transport = { path = "../rsReticulum/crates/rns-transport" }
+rns-identity = { version = "1.6.2", path = "../rsReticulum/crates/rns-identity" }
+rns-runtime = { version = "1.6.2", path = "../rsReticulum/crates/rns-runtime", default-features = false }
 sha2 = "0.10"
+
+# Proof-of-work is also used by development builds.
+[profile.dev.package.rns-crypto]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.curve25519-dalek]
+opt-level = 3

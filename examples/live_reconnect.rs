@@ -40,7 +40,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
     )
     .await?;
     let client = RrcClient::new(runtime, Identity::new());
-    let mut events = client.subscribe();
     client.connect(destination, Some("reconnect-test")).await?;
     client
         .wait_until_connected(destination, Duration::from_secs(30))
@@ -52,6 +51,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
             .await?;
     }
     for cycle in 1..=cycles {
+        // Ignore disconnect events left over from earlier reconnect attempts.
+        let mut events = client.subscribe();
         println!("RECONNECT READY {cycle}");
         std::io::stdout().flush()?;
         tokio::time::timeout(Duration::from_secs(90), async {
@@ -109,6 +110,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         return Err("restored room WHO does not contain reconnect-test".into());
     }
 
+    let mut events = client.subscribe();
     let body = format!("post-reconnect resource {}", "R".repeat(600));
     client.send_message(destination, ROOM_A, &body).await?;
     tokio::time::timeout(Duration::from_secs(30), async {

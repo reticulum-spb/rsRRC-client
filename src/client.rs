@@ -4,9 +4,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use rns_identity::identity::Identity;
+use rns_runtime::application::{await_path, recall_identity};
 use rns_runtime::link_client::{LinkSession, LinkSessionHandle};
 use rns_runtime::reticulum::ReticulumHandle;
-use rns_transport::messages::{TransportMessage, TransportQuery, TransportQueryResponse};
 use rs_rrc::*;
 use sha2::{Digest, Sha256};
 use tokio::sync::{broadcast, mpsc, oneshot};
@@ -1461,30 +1461,23 @@ async fn connect(
     nick: Option<&str>,
     inbound_tx: &mpsc::Sender<Inbound>,
 ) -> Result<Session, Error> {
-    runtime
-        .transport_tx
-        .send(TransportMessage::RequestPath {
-            destination_hash: destination,
-        })
+    await_path(runtime, destination, TIMEOUT)
         .await
         .map_err(|error| Error::Transport(error.to_string()))?;
-    runtime
-        .await_path(destination, TIMEOUT)
+    let public_key = recall_identity(runtime, destination)
         .await
-        .map_err(|error| Error::Transport(error.to_string()))?;
-    let public_key = match runtime
-        .query_control(TransportQuery::Recall {
-            destination_hash: destination,
-        })
-        .await
-    {
-        Some(TransportQueryResponse::Announce(Some(entry))) => entry.public_key,
-        _ => None,
-    }
-    .ok_or(Error::UnknownIdentity)?;
-    let handle =
-        LinkSession::prepare_with_public_key(runtime, identity.clone(), destination, public_key, 1)
-            .spawn(TIMEOUT);
+        .map_err(|_| Error::UnknownIdentity)?
+        .get_public_key();
+
+    // Preparing a Link synchronously searches for a valid initiator stamp.
+    let runtime = runtime.clone();
+    let local = identity.clone();
+    let prepared = tokio::task::spawn_blocking(move || {
+        LinkSession::prepare_with_public_key(&runtime, local, destination, public_key, 1)
+    })
+    .await
+    .map_err(|error| Error::Transport(error.to_string()))?;
+    let handle = prepared.spawn(TIMEOUT);
     handle
         .identify()
         .await
